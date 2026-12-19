@@ -37,7 +37,7 @@ static struct loadData load_data;
 static struct BootExitData leave_data;
 
 #ifdef TARGET_PC
-/* MELEE_BOOT_SCENE=<title|vs|classic|training|credits|unranked|direct|ranked>: skip the whole menu walk and
+/* MELEE_BOOT_SCENE=<title|vs|classic|training|sss|credits|unranked|direct|ranked>: skip the whole menu walk and
  * boot into one scene with a fixed setup. Menu navigation here can only be
  * driven by synthetic input, which misses keypresses often enough that an
  * automated run cannot rely on it (see tools/smoke_test.py).
@@ -45,7 +45,11 @@ static struct BootExitData leave_data;
  * vs maps to GM_DEBUG_VS because that mode already *is* a fixed direct start
  * (onEnterDebugVs in gmvsmode.c fills the StartMeleeData itself). classic and
  * training still open on a character-select state, so their on_load hooks
- * seed the pick and jump past it. */
+ * seed the pick and jump past it. sss seeds Training the same way but stops
+ * at its stage select, so one Start shows the stage pick and its loading
+ * screen. */
+static bool boot_sss;
+
 u8 pc_boot_scene(void)
 {
     static int done;
@@ -64,6 +68,9 @@ u8 pc_boot_scene(void)
             scene = GM_CLASSIC;
         } else if (strcmp(want, "training") == 0) {
             scene = GM_TRAINING;
+        } else if (strcmp(want, "sss") == 0) {
+            scene = GM_TRAINING;
+            boot_sss = true;
         } else if (strcmp(want, "credits") == 0) {
             scene = GM_CLASSIC_GOVER;
         } else if (strcmp(want, "unranked") == 0) {
@@ -77,11 +84,16 @@ u8 pc_boot_scene(void)
             gmOnline_SetKind(ONLINE_KIND_RANKED);
         } else {
             OSReport("MELEE_BOOT_SCENE: unknown scene '%s'; valid values are "
-                     "title, vs, classic, training, credits, unranked, direct, ranked\n",
+                     "title, vs, classic, training, sss, credits, unranked, direct, ranked\n",
                      want);
         }
     }
     return scene;
+}
+
+bool pc_boot_scene_sss(void)
+{
+    return pc_boot_scene() == GM_TRAINING && boot_sss;
 }
 #endif
 

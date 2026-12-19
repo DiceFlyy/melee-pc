@@ -323,7 +323,11 @@ void gm_Mode_Training_OnLoad(void)
         cache->stkind = vs->start.rules.stkind;
         lbDvd_80018254();
 
-        gm_SetGameModeStateId(2);
+        /* MELEE_BOOT_SCENE=sss stops at the stage select (state 1). Its
+         * on_enter (gm_801B1EB8) fills the SSS data itself and its on_exit
+         * (gm_801B1EEC) writes the picked stage into the VsModeData that
+         * state 2 reads, so the seed above serves both. */
+        gm_SetGameModeStateId(pc_boot_scene_sss() ? 1 : 2);
     }
 #endif
 }

@@ -48,6 +48,18 @@ bool set_fullscreen(SDL_Window* window, bool fullscreen) {
     return SDL_SetWindowFullscreen(window, fullscreen);
 #endif
 }
+/* Phones pin their panel to 60 Hz (AuroraSurface, Info.plist), so there is
+ * no refresh between ticks to draw. */
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+constexpr bool k_interp_supported = false;
+#else
+constexpr bool k_interp_supported = true;
+#endif
+const char* interp_label() {
+    if (!k_interp_supported)
+        return "Not on this device";
+    return std::getenv("MELEE_INTERP") ? "Environment override" : prefs.interp ? "On" : "Off";
+}
 const char* display_mode() {
 #ifdef __ANDROID__
     return prefs.fullscreen ? "Fullscreen" : "System bars shown";
@@ -111,6 +123,32 @@ bool change_online(Rml::Event& event) {
     } else
         prefs.net_target = value;
     return true;
+}
+
+// launcher.cfg's widescreen values, in the order Left and Right step through
+// them: 21:9 sits between 16:9 and Auto rather than after Auto, where the
+// value it was given (3) would put it.
+constexpr int kAspectOrder[] = {0, 1, 3, 2};
+
+int step_aspect(int mode, int direction) {
+    int at = 0;
+    for (int i = 0; i < 4; ++i)
+        if (kAspectOrder[i] == mode)
+            at = i;
+    return kAspectOrder[((at + direction) % 4 + 4) % 4];
+}
+
+const char* aspect_name(int mode) {
+    switch (mode) {
+    case 1:
+        return "Widescreen 16:9";
+    case 2:
+        return "Auto (window aspect)";
+    case 3:
+        return "Ultrawide 21:9";
+    default:
+        return "Original (73:60)";
+    }
 }
 
 const char* filter_name(int mode) {
@@ -319,7 +357,7 @@ class Launcher final : public Rml::EventListener {
     std::vector<std::string> page_focus() const {
         switch (tab) {
         case 0:
-            return {"display", "sync", "resolution", "aspect", "hud-mode", "aa", "filter",
+            return {"display", "sync", "interp", "resolution", "aspect", "hud-mode", "aa", "filter",
                 "filter-mode", "fps", "custom-textures", "backend", "performance"};
         case 1:
             return {"volume", "music-volume", "sfx-volume", "mute", "reverb"};
@@ -534,7 +572,7 @@ class Launcher final : public Rml::EventListener {
             action(id, direction);
             return true;
         } else if (id == "aspect")
-            prefs.widescreen = wrap(prefs.widescreen + direction, 3);
+            prefs.widescreen = step_aspect(prefs.widescreen, direction);
         else if (id == "filter") {
             int power = 0;
             while (power < 4 && (1 << power) < prefs.anisotropy)
@@ -572,16 +610,15 @@ class Launcher final : public Rml::EventListener {
         const bool effective_vsync = override ? override[0] != '0' : prefs.vsync;
         text("sync",
             std::string(effective_vsync ? "On" : "Off") + (override ? " (environment)" : ""));
+        text("interp", interp_label());
         slider("resolution", prefs.render_scale);
         text("resolution-val", resolution_name(prefs.render_scale));
-        text("aspect", prefs.widescreen == 0 ? "Original (73:60)" :
-                       prefs.widescreen == 1 ? "Widescreen 16:9" :
-                                               "Auto (window aspect)");
+        text("aspect", aspect_name(prefs.widescreen));
         text("aa", prefs.msaa == 1 ? "Off" : std::to_string(prefs.msaa) + "x MSAA");
         text("filter", std::to_string(prefs.anisotropy) + "x");
         text("filter-mode", filter_name(prefs.filter_mode));
         text("custom-textures", prefs.custom_textures ? "Enabled" : "Disabled");
-        text("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (16:9)");
+        text("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (screen edges)");
         text("frozen-stadium", prefs.frozen_stadium ? "Hazardless" : "Normal");
         text("free-camera", prefs.free_camera ? "Free" : "Normal");
         text("ucf", std::getenv("MELEE_UCF") ? "Environment override" : prefs.ucf ? "On" : "Off");
@@ -816,6 +853,16 @@ class Launcher final : public Rml::EventListener {
             save();
             refresh_settings();
             element("free-camera")->Focus();
+        } else if (id == "interp") {
+            if (k_interp_supported && !std::getenv("MELEE_INTERP")) {
+                prefs.interp = !prefs.interp;
+                save();
+            }
+            refresh_settings();
+            if (std::getenv("MELEE_INTERP"))
+                status(
+                    "Frame interpolation is controlled by the MELEE_INTERP environment setting.");
+            element("interp")->Focus();
         } else if (id == "ucf") {
             prefs.ucf = !prefs.ucf;
             save();
@@ -1499,7 +1546,7 @@ public:
     std::vector<std::string> page_focus() const {
         switch (tab) {
         case 0:
-            return {"display", "sync", "resolution", "aspect", "hud-mode", "aa", "filter",
+            return {"display", "sync", "interp", "resolution", "aspect", "hud-mode", "aa", "filter",
                 "filter-mode", "custom-textures", "backend"};
         case 1:
             return {"volume", "music-volume", "sfx-volume", "mute", "reverb", "fps", "scale",
@@ -1695,16 +1742,15 @@ public:
         label("sync", std::getenv("MELEE_VSYNC") ? "Environment override" :
                       prefs.vsync                ? "On" :
                                                    "Off");
+        label("interp", interp_label());
         slider("resolution", prefs.render_scale);
         label("resolution-val", resolution_name(prefs.render_scale));
-        label("aspect", prefs.widescreen == 0 ? "Original (73:60)" :
-                        prefs.widescreen == 1 ? "Widescreen 16:9" :
-                                                "Auto (window aspect)");
+        label("aspect", aspect_name(prefs.widescreen));
         label("aa", prefs.msaa == 1 ? "Off" : std::to_string(prefs.msaa) + "x MSAA");
         label("filter", std::to_string(prefs.anisotropy) + "x");
         label("filter-mode", filter_name(prefs.filter_mode));
         label("custom-textures", prefs.custom_textures ? "Enabled" : "Disabled");
-        label("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (16:9)");
+        label("hud-mode", prefs.hud_mode == 0 ? "Classic (4:3)" : "Wide (screen edges)");
         label("frozen-stadium", prefs.frozen_stadium ? "Hazardless" : "Normal");
         label("free-camera", prefs.free_camera ? "Free" : "Normal");
         label("ucf", std::getenv("MELEE_UCF") ? "Environment override" : prefs.ucf ? "On" : "Off");
@@ -1953,7 +1999,7 @@ public:
             prefs.render_scale = prefs.render_scale >= 10 ? 0 : int(prefs.render_scale) + 1;
             resize_pending = true;
         } else if (id == "aspect") {
-            prefs.widescreen = (prefs.widescreen + direction + 3) % 3;
+            prefs.widescreen = step_aspect(prefs.widescreen, direction);
             resize_pending = true;
         } else if (id == "aa")
             prefs.msaa = prefs.msaa == 1 ? 4 : 1;
@@ -1972,6 +2018,15 @@ public:
             prefs.frozen_stadium = !prefs.frozen_stadium;
         } else if (id == "free-camera") {
             prefs.free_camera = !prefs.free_camera;
+        } else if (id == "interp") {
+            if (!k_interp_supported)
+                return;
+            if (std::getenv("MELEE_INTERP")) {
+                label("menu-status",
+                    "Frame interpolation is controlled by the MELEE_INTERP environment setting.");
+                return;
+            }
+            prefs.interp = !prefs.interp;
         } else if (id == "ucf") {
             prefs.ucf = !prefs.ucf;
         } else if (id == "unlock-all") {
@@ -2348,6 +2403,18 @@ extern "C" bool pc_is_frozen_stadium_enabled(void) {
  * a RULES field. */
 extern "C" bool pc_is_free_camera_enabled(void) {
     return !pc_net_deterministic() && prefs.free_camera;
+}
+/* Frame interpolation only changes what is presented: every frame it draws
+ * puts the simulation state back afterwards (src/pc/interp.c). It is off in
+ * netplay unless MELEE_INTERP asks for it, because it delays the newest tick
+ * on screen by up to a tick. */
+extern "C" bool pc_is_interp_enabled(void) {
+    if (!k_interp_supported)
+        return false;
+    static const char* env = std::getenv("MELEE_INTERP");
+    if (env)
+        return env[0] != '0';
+    return prefs.interp && !pc_net_active();
 }
 extern "C" uint64_t pc_install_id(void) {
     return prefs.install_id;

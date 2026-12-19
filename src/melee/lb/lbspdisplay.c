@@ -32,6 +32,9 @@
 #include <sysdolphin/baselib/state.h>
 #include <sysdolphin/baselib/tev.h>
 #include <sysdolphin/baselib/tobj.h>
+#ifdef TARGET_PC
+#include "pc/widescreen.h"
+#endif
 
 HSD_LObj* lb_80011AC4(DiscU32* list)
 {
@@ -701,6 +704,13 @@ HSD_GObj* lb_800138EC(HSD_ImageDesc* img, GObj_RenderFunc render_func,
     HSD_CObjSetNear(cobj, zero);
     HSD_CObjSetFar(cobj, far);
     HSD_CObjSetOrtho(cobj, ortho_top, ortho_bot, ortho_left, ortho_right);
+#ifdef TARGET_PC
+    /* PORT: this camera draws a grab of the whole frame (gmregclear.c's
+     * stage-clear backdrop) back onto a 0..640 quad, so the quad has to cover
+     * the whole frame too; widened, the grab came back squeezed into the
+     * centre. */
+    HSD_CObjSetFlags(cobj, PC_COBJ_FILL_FRAME);
+#endif
     HSD_GObjObject_80390A70(gobj, HSD_GObj_CameraKind, cobj);
 
     data = HSD_MemAlloc(sizeof(struct CameraBlurData));

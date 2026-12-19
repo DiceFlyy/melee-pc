@@ -4,6 +4,7 @@
 #include "pc.h"
 #include <math.h>
 #include <dolphin/gx/GXAurora.h>
+#include <melee/gm/forward.h>
 #include <sysdolphin/baselib/cobj.h>
 #include <sysdolphin/baselib/initialize.h>
 #include <sysdolphin/baselib/tobj.h>
@@ -27,34 +28,98 @@
  * matching the canonical Melee widescreen Gecko code / Slippi ASM. */
 #define ORIGINAL_ASPECT (73.0f / 60.0f)
 
-static int s_mode;
-static bool s_supported;
+/* Menus whose backdrops were measured to cover 21:9 but not 32:9 stop here:
+ * 12:5 keeps 3440x1440 (2.389) and 3840x1600 (2.4) full width and pillarboxes
+ * anything wider. */
+#define MENU_MAX_ASPECT (12.0f / 5.0f)
 
-static float pc_widescreen_target(void) {
-    u32 width, height;
-    if (!s_mode || !s_supported)
+/* Ultrawide 21:9 keeps a window between 64:27 (2560x1080) and 12:5
+ * (3840x1600) full, 3440x1440 included, and boxes any other window to the
+ * nearer of the two. */
+#define ULTRAWIDE_MIN_ASPECT (64.0f / 27.0f)
+
+/* 0 original, 1 16:9, 2 the window's aspect, 3 ultrawide 21:9. */
+static int s_mode;
+static float s_scene_max = ORIGINAL_ASPECT;
+/* s_scene_max > ORIGINAL_ASPECT; read by tools/special_smash_gdb.py. */
+static bool s_supported;
+/* Wide HUD anchors are written into the scene once, as it starts, so they
+ * come from the aspect the scene settles at rather than from whatever
+ * framebuffer is still on screen from the scene before. */
+static float s_hud_scale = 1.0f;
+
+/* The widest aspect each scene may present. Fights take any window; a menu
+ * only goes as wide as its backdrop was checked to reach; anything not listed
+ * here (results, cutscenes, movies, unknown or future scenes) keeps the
+ * original picture. */
+static float scene_max_aspect(int scene_kind) {
+    switch (scene_kind) {
+    case GS_VS:
+    case GS_SUDDEN_DEATH:
+    case GS_TRAINING:
+        return INFINITY;
+    case GS_MENU: /* the main menu and every menu reached from it */
+    case GS_SSS:
+    case GS_TOY_COLLECTION:
+    case GS_PRIZE_INTERFACE:
+    case GS_CSS: /* its frame and top bar are stretched as it loads, see
+                  * pc_widescreen_extend_frame */
+        return MENU_MAX_ASPECT;
+    default:
         return ORIGINAL_ASPECT;
+    }
+}
+
+/* The aspect the chosen mode asks for, before any scene limit. */
+static float wanted_aspect(void) {
+    u32 width = 0, height = 0;
+    float window;
     if (s_mode == 1)
         return 16.0f / 9.0f;
     AuroraGetWindowSize(&width, &height);
-    if (!width || !height)
+    if (s_mode == 3) {
+        window = width && height ? (float)width / height : ULTRAWIDE_MIN_ASPECT;
+        return fmaxf(ULTRAWIDE_MIN_ASPECT, fminf(window, MENU_MAX_ASPECT));
+    }
+    return width && height ? (float)width / height : ORIGINAL_ASPECT;
+}
+
+static float target_for(float scene_max) {
+    if (!s_mode)
         return ORIGINAL_ASPECT;
-    return fmaxf(ORIGINAL_ASPECT, (float)width / height);
+    return fmaxf(ORIGINAL_ASPECT, fminf(wanted_aspect(), scene_max));
+}
+
+static float pc_widescreen_target(void) {
+    return target_for(s_scene_max);
 }
 
 void pc_widescreen_set_mode(int mode) {
-    s_mode = mode >= 0 && mode <= 2 ? mode : 0;
+    s_mode = mode >= 0 && mode <= 3 ? mode : 0;
     AuroraSetViewportPolicy(AURORA_VIEWPORT_STRETCH);
     pc_widescreen_update();
 }
 
-void pc_widescreen_set_scene(bool supported) {
-    s_supported = supported;
+void pc_widescreen_set_scene(int scene_kind) {
+    s_scene_max = scene_max_aspect(scene_kind);
+    s_supported = s_scene_max > ORIGINAL_ASPECT;
+    s_hud_scale = pc_widescreen_target() / ORIGINAL_ASPECT;
     pc_widescreen_update();
 }
 
 void pc_widescreen_update(void) {
     AuroraSetPresentationAspect(pc_widescreen_target());
+}
+
+void pc_widescreen_extend_frame(HSD_JObj* root, HSD_CObj* cobj, int scene_kind) {
+    float scene_max = scene_max_aspect(scene_kind);
+    float target = target_for(scene_max);
+    u32 moved;
+    if (root == NULL || cobj == NULL || target <= 16.0f / 9.0f + 1e-3f)
+        return;
+    moved = pc_vtx_push_past_edge(root, cobj, (16.0f / 9.0f) / ORIGINAL_ASPECT,
+        (isfinite(scene_max) ? scene_max : target) / ORIGINAL_ASPECT + 0.02f);
+    pc_log_line("widescreen: %u frame vertices moved out for an aspect of %.3f", moved, target);
 }
 
 /* Derived from the framebuffer actually in use, so geometry stays consistent
@@ -77,14 +142,21 @@ float pc_widescreen_cobj_scale(struct HSD_CObj* cobj) {
 }
 
 float pc_widescreen_hud_offset(void) {
-    if (pc_get_hud_mode() != 1) {
+    if (pc_get_hud_mode() != 1 || s_hud_scale <= 1.0f) {
         return 0.0f;
     }
-    float scale = pc_widescreen_scale();
-    if (scale <= 1.0f) {
-        return 0.0f;
-    }
-    return (scale - 1.0f) * 320.0f;
+    return (s_hud_scale - 1.0f) * 320.0f;
+}
+
+void pc_widescreen_frame_x(struct HSD_CObj* cobj, float* lo, float* hi) {
+    Scissor scissor;
+    HSD_RectF32 viewport;
+    HSD_CObjGetScissor(cobj, &scissor);
+    HSD_CObjGetViewportf(cobj, &viewport);
+    *lo = scissor.left;
+    *hi = scissor.right;
+    pc_widescreen_widen(
+        pc_widescreen_cobj_scale(cobj), (viewport.xmin + viewport.xmax) * 0.5f, lo, hi);
 }
 
 /* Melee's HUD projection uses a fixed perspective camera (FOV 41.539 deg, distance 64.0)

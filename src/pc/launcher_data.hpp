@@ -32,6 +32,7 @@ struct Preferences {
     int net_port = 0;        // operating-system allocated
 
     bool vsync = true;
+    bool interp = true;  // frame interpolation above 60 Hz (src/pc/interp.c)
     bool fullscreen = false;
     float scale = 1.0f;
 #if defined(__ANDROID__)

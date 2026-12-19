@@ -735,6 +735,71 @@ void resim_note(int ticks) {
     }
 }
 
+/* Presentation scratch state (src/pc/interp.c): the regions a rollback
+ * snapshot covers, copied aside before frames drawn only for display and
+ * put back after each one, so a render that is not the tick's own can never
+ * move the simulation. Separate from the rollback ring and its statistics,
+ * and usable outside netplay. */
+static Snapshot s_scratch = {.frame = -1};
+
+bool pc_state_scratch_take(void) {
+    s_scratch.frame = -1;
+    if (aurora_dvd_inflight() > 0 || aurora_arq_inflight() > 0 ||
+        snapshot_state_region_missing() != NULL)
+    {
+        return false;
+    }
+    bool intr = OSDisableInterrupts();
+    s_scratch.nregions = regions_now(s_scratch.regions);
+    size_t need = 0;
+    for (int i = 0; i < s_scratch.nregions; i++) {
+        need += s_scratch.regions[i].len;
+    }
+    if (need > s_scratch.cap) {
+        size_t cap = need * 3 / 2;
+        uint8_t* buf = realloc(s_scratch.buf, cap);
+        if (buf == NULL) {
+            OSRestoreInterrupts(intr);
+            return false;
+        }
+        s_scratch.buf = buf;
+        s_scratch.cap = cap;
+    }
+    s_scratch.used = 0;
+    for (int i = 0; i < s_scratch.nregions; i++) {
+        memcpy(s_scratch.buf + s_scratch.used, s_scratch.regions[i].ptr, s_scratch.regions[i].len);
+        s_scratch.used += s_scratch.regions[i].len;
+    }
+    s_scratch.seed_ptr = HSD_RandSeedPtr;
+    s_scratch.seed_val = *HSD_RandSeedPtr;
+    s_scratch.scene = scene_kind();
+    s_scratch.frame = 0;
+    OSRestoreInterrupts(intr);
+    return true;
+}
+
+bool pc_state_scratch_restore(void) {
+    if (s_scratch.frame < 0) {
+        return false;
+    }
+    const char* why = snapshot_unusable(&s_scratch);
+    if (why != NULL) {
+        pc_log_line("interp: presentation state cannot be put back: %s", why);
+        s_scratch.frame = -1;
+        return false;
+    }
+    bool intr = OSDisableInterrupts();
+    const uint8_t* p = s_scratch.buf;
+    for (int i = 0; i < s_scratch.nregions; i++) {
+        memcpy(s_scratch.regions[i].ptr, p, s_scratch.regions[i].len);
+        p += s_scratch.regions[i].len;
+    }
+    HSD_RandSeedPtr = s_scratch.seed_ptr;
+    *HSD_RandSeedPtr = s_scratch.seed_val;
+    OSRestoreInterrupts(intr);
+    return true;
+}
+
 /* One line of what a snapshot holds, for the "cannot roll back" log. */
 const char* snapshot_describe(const Snapshot* s, char* buf, size_t n) {
     size_t heap_bytes = 0;

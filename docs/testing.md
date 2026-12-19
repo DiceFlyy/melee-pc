@@ -87,7 +87,7 @@ tree over the disc image.
   `atexit(pc_shutdown_once)` still runs), exit 0, and log
   `MELEE_EXIT_AFTER_FRAMES: reached frame <n>, exiting`. This is what makes a
   case bounded: a hang fails on the per-case timeout instead of hanging CI.
-- `MELEE_BOOT_SCENE=<title|vs|classic|training|credits>` — boot straight into one scene
+- `MELEE_BOOT_SCENE=<title|vs|classic|training|sss|credits>` — boot straight into one scene
   with a hard-coded setup, no menu navigation. It starts the state machine in
   that mode instead of routing through `GM_BOOT`, whose memory-card scene burns
   a mode-dependent and wildly variable number of frames (under 300 ahead of
@@ -96,6 +96,10 @@ tree over the disc image.
   Destination). `classic` and `training` open on a character select, so their
   `on_load` hooks seed the pick the way the select screen's exit would and jump
   past it — Mario in Classic, Mario vs a Link CPU on Battlefield in Training.
+  `sss` seeds Training the same way but opens on its stage select (state 1,
+  `GS_SSS`): Start with nothing hovered picks a random stage and shows the
+  loading screen before the fight. `classic` also honours
+  `MELEE_CLASSIC_STAGE_OVERRIDE` and `MELEE_CLASSIC_TEAM`.
   While the knob is set, the state machine also logs `boot scene: game mode <n>`
   and `boot scene: state <n> scene <n>` per entry. Both knobs cost one `getenv`
   when unset.
@@ -119,6 +123,7 @@ tree over the disc image.
 | `vs-match` | `GM_DEBUG_VS` reaches `GS_VS` and runs 1500 frames |
 | `classic-mode` | Classic gets past its intro into the first fight (`state 1 scene 2`) and runs 1800 frames |
 | `training-mode` | Training reaches `GS_TRAINING` and runs 1500 frames |
+| `stage-select` | Training's stage select (`GS_SSS`) is reached and runs 300 frames |
 | `credits` | Classic's ending reaches `GS_STAFFROLL` and runs 1500 frames |
 | `disc-inspection` | the image parsed, the FST walked, and the region-specific archives on it are the NTSC-U ones |
 | `memcard-create-and-load` | pass 1 creates the card image in the temp pref dir, pass 2 loads it from there |
@@ -154,7 +159,8 @@ real boot observably does with the image instead.
   attract demos first. Play the menus, Classic and the cast by hand before
   merging, since the seed only covers what has been drawn.
 - `tools/test_*.py` are targeted regression probes (hitlag, Home-Run collision,
-  widescreen maths, vertex arrays, audio streaming, Stadium completion, ...).
+  widescreen maths, vertex arrays, the character select frame stretch, audio
+  streaming, Stadium completion, ...).
   Most compile a sibling `tools/test_*.c` with the build's real flags from
   `build/compile_commands.json` and run it; the gdb-driven ones say what they
   need in their docstring.

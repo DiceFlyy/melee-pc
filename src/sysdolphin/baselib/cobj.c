@@ -1,5 +1,6 @@
 #include "cobj.h"
 #ifdef TARGET_PC
+#include "pc/interp.h"
 #include "pc/widescreen.h"
 #endif
 
@@ -529,6 +530,11 @@ bool HSD_CObjSetCurrent(HSD_CObj* cobj)
     render_pass = HSD_GetCurrentRenderPass();
     _HSD_ZListClear();
     current = cobj;
+#ifdef TARGET_PC
+    if (render_pass == HSD_RP_SCREEN) {
+        pc_interp_cobj_blend(cobj);
+    }
+#endif
     switch (render_pass) {
     case HSD_RP_OFFSCREEN:
         result = setupOffscreenCamera(cobj);

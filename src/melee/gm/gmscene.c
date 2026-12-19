@@ -1,5 +1,6 @@
 #include "gmscene.h"
 #ifdef TARGET_PC
+#include "pc/interp.h"
 #include "pc/net.h"
 #include "pc/pc.h"
 #include "pc/slp.h"
@@ -195,11 +196,11 @@ void gm_801A4B88(struct GameSceneInfo* info)
 {
     gm_804D6720 = info;
 #ifdef TARGET_PC
-    /* Every mode fights in a VS scene: Classic, Adventure, All-Star, Event,
-     * Stadium and Special Smash all arrive here with GS_VS. Menus, results and
-     * cutscenes keep the original aspect. */
-    pc_widescreen_set_scene(info && (info->scene_kind == GS_VS ||
-        info->scene_kind == GS_SUDDEN_DEATH || info->scene_kind == GS_TRAINING));
+    /* Which scenes widen, and how far, is decided in one table
+     * (scene_max_aspect in pc/widescreen.c). Every mode fights in a VS
+     * scene: Classic, Adventure, All-Star, Event, Stadium and Special Smash
+     * all arrive here with GS_VS. */
+    pc_widescreen_set_scene(info ? (int) info->scene_kind : -1);
 #endif
 }
 
@@ -285,6 +286,9 @@ static inline u64 maybe_gm_801A48A4(u8 i)
 /// One simulation tick. Returns true when the scene asked to end.
 static bool gm_RunSimTick(void (*on_frame)(void), struct gm_80479D58_t* temp_r25)
 {
+#ifdef TARGET_PC
+    pc_interp_note_tick();
+#endif
     lb_800198E0();
     if (DbLevel >= DbLKind_DebugRom) {
         gm_801A4970(&temp_r25->unk_10.db_input);
@@ -391,6 +395,9 @@ void gm_801A4D34(void (*on_frame)(void), GameSceneInfo* info)
     gm_80479D58.unk_C = 0;
     HSD_PadFlushQueue(HSD_PAD_FLUSH_QUEUE_LEAVE1);
     lb_8001CF18();
+#ifdef TARGET_PC
+    pc_interp_scene_begin();
+#endif
 
     while (temp_r25->unk_C == 0) {
         hsd_80392E80();
@@ -456,14 +463,23 @@ void gm_801A4D34(void (*on_frame)(void), GameSceneInfo* info)
         }
 
 #ifdef TARGET_PC
+        /* Frames in between for high-refresh displays; they leave the
+         * simulation state exactly as this batch of ticks left it. */
+        pc_interp_present_extras();
         pc_net_render_audit(false);
 #endif
         lb_800195D0();
         GXInvalidateVtxCache();
         GXInvalidateTexAll();
+#ifdef TARGET_PC
+        pc_interp_canonical_begin();
+#endif
         HSD_StartRender(HSD_RP_SCREEN);
         HSD_GObj_80390FC0();
         HSD_Init_803755A8();
+#ifdef TARGET_PC
+        pc_interp_canonical_end();
+#endif
         HSD_PerfSetDrawTime();
         HSD_VICopyXFBAsync(HSD_RP_SCREEN);
 #ifdef TARGET_PC

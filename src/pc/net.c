@@ -223,8 +223,15 @@ static void barrier_raise(int32_t f) {
 /* Disc requests issued by the game thread. The audio thread streams music
  * through the same path into ARAM and its own statics, none of which a
  * snapshot covers, so those do not count. */
+static uint32_t s_io_serial;
+
+uint32_t pc_net_io_serial(void) {
+    return s_io_serial;
+}
+
 void pc_net_note_io(void) {
     if (SDL_GetCurrentThreadID() == s_game_thread) {
+        s_io_serial++;
         int lead = in_fight() ? 2 : IO_QUIET;
         barrier_raise(net.frame + lead);
     }

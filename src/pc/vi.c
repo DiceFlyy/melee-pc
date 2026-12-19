@@ -80,6 +80,76 @@ static void pc_pace_wait(u64 ns) {
 #define pc_pace_wait SDL_DelayPrecise
 #endif
 
+/* When the next frame boundary is due (60.000 Hz pacing below). */
+static u64 s_next_sim_ns;
+/* Frames between ticks were shown (src/pc/interp.c): the tick's own frame is
+ * presented no earlier than this, the moment their blends assumed it would
+ * appear. 0: present as soon as it is drawn. */
+static u64 s_hold_until_ns;
+
+/* aurora_begin_frame returns false while minimized/paused; keep pumping.
+ * Sleep a frame between attempts: without it a minimized window spins a
+ * core at 100% polling SDL. */
+static void begin_frame_loop(int timing_debug) {
+    for (;;) {
+        u64 started = timing_debug ? SDL_GetTicksNS() : 0;
+        bool begin_trace = aurora_trace_begin("Melee begin frame / slot wait");
+        bool begun = aurora_begin_frame();
+        aurora_trace_end(begin_trace);
+        if (timing_debug) {
+            u64 elapsed = SDL_GetTicksNS() - started;
+            if (elapsed > 20000000ull)
+                pc_log_line("net timing: aurora_begin_frame %.1f ms at retrace %u frame %d",
+                    elapsed / 1e6, s_retrace_count, pc_net_frame());
+        }
+        if (begun)
+            break;
+        aurora_report_frame_work(0, 0);
+        u64 update_started = timing_debug ? SDL_GetTicksNS() : 0;
+        const AuroraEvent* event = aurora_update();
+        if (timing_debug) {
+            u64 elapsed = SDL_GetTicksNS() - update_started;
+            if (elapsed > 50000000ull)
+                pc_log_line("net timing: aurora_update %.1f ms at retrace %u frame %d",
+                    elapsed / 1e6, s_retrace_count, pc_net_frame());
+        }
+        while (event != NULL && event->type != AURORA_NONE) {
+            if (event->type == AURORA_EXIT) {
+                pc_net_match_stop();
+                pc_net_disconnect();
+                pc_lan_stop();
+                exit(0);
+            }
+            ++event;
+        }
+#ifdef __EMSCRIPTEN__
+        emscripten_sleep(16);
+#else
+        SDL_Delay(16);
+#endif
+    }
+    s_in_frame = true;
+}
+
+/* An interpolated frame (src/pc/interp.c) ends the aurora frame the
+ * boundary opened and opens the next one, without a retrace: no alarms, no
+ * retrace callbacks, no pacing. The boundary still ends the last frame. */
+void pc_vi_extra_end_frame(void) {
+    if (s_in_frame) {
+        aurora_end_frame();
+        s_in_frame = false;
+    }
+}
+
+void pc_vi_extra_begin_frame(void) {
+    if (!s_in_frame)
+        begin_frame_loop(0);
+}
+
+void pc_vi_hold_present(u64 until_ns) {
+    s_hold_until_ns = until_ns;
+}
+
 void pc_frame_boundary(void) {
 #ifdef __ANDROID__
     if (s_work_start) {
@@ -105,6 +175,15 @@ void pc_frame_boundary(void) {
     if (timing_debug < 0)
         timing_debug = getenv("MELEE_NET_DEBUG") != NULL;
     if (s_in_frame) {
+        if (s_hold_until_ns != 0) {
+            /* At most two periods: a target that far out is a stale grid,
+             * not a frame worth waiting for. */
+            const u64 hold_now = SDL_GetTicksNS();
+            const u64 hold_max = hold_now + 2 * pc_sim_period_ns();
+            const u64 until = s_hold_until_ns < hold_max ? s_hold_until_ns : hold_max;
+            if (until > hold_now)
+                pc_pace_wait(until - hold_now);
+        }
         u64 started = timing_debug ? SDL_GetTicksNS() : 0;
         aurora_end_frame();
         if (timing_debug) {
@@ -115,6 +194,7 @@ void pc_frame_boundary(void) {
         }
         s_in_frame = false;
     }
+    s_hold_until_ns = 0;
     /* Session messages are host-side work, never rollback simulation. The
      * matcher owns them until both peers cross its READY barrier. */
     if (pc_net_match_state(NULL) == PC_MATCH_READY)
@@ -260,7 +340,6 @@ void pc_frame_boundary(void) {
      * displays, aurora_begin_frame() unblocks at monitor refresh rate. Without this check,
      * the simulation would run at 2x-4x speed. Pacing strictly to 60.000 Hz ensures physics,
      * hitboxes, and timers remain bit-identical. */
-    static u64 next_sim_ns;
     const u64 sim_period = pc_sim_period_ns();
     u64 now = SDL_GetTicksNS();
     /* How far behind its schedule this boundary is, and how much of that to
@@ -268,12 +347,12 @@ void pc_frame_boundary(void) {
      * there is nothing to stay in step with. In netplay dropping it left the
      * peer that froze behind the other one by the whole freeze, which time
      * sync then took seconds to close (pc_net_catch_up_ns). */
-    u64 late = next_sim_ns != 0 && now > next_sim_ns ? now - next_sim_ns : 0;
+    u64 late = s_next_sim_ns != 0 && now > s_next_sim_ns ? now - s_next_sim_ns : 0;
     late = pc_net_active() ? pc_net_catch_up_ns(late) : late > sim_period * 2 ? 0 : late;
-    if (next_sim_ns == 0 || now > next_sim_ns) {
-        next_sim_ns = now - late;
-    } else if (now < next_sim_ns) {
-        const u64 want = next_sim_ns - now;
+    if (s_next_sim_ns == 0 || now > s_next_sim_ns) {
+        s_next_sim_ns = now - late;
+    } else if (now < s_next_sim_ns) {
+        const u64 want = s_next_sim_ns - now;
         /* On standard 60 Hz VSync, aurora_begin_frame already waited for VBlank. On high-refresh
          * (120/144/240 Hz) or VSync-off, this throttles simulation to exact 60 Hz. */
         if (PC_PACE_ALWAYS || !aurora_vsync_enabled() || want > 2000000ull) {
@@ -293,53 +372,13 @@ void pc_frame_boundary(void) {
             }
         }
     }
-    next_sim_ns += sim_period;
+    s_next_sim_ns += sim_period;
 #ifdef __EMSCRIPTEN__
     if (!s_pace_waited)
         browser_yield(); /* every frame returns to the event loop at least once */
 #endif
 
-    /* aurora_begin_frame returns false while minimized/paused; keep pumping.
-     * Sleep a frame between attempts: without it a minimized window spins a
-     * core at 100% polling SDL. */
-    for (;;) {
-        u64 started = timing_debug ? SDL_GetTicksNS() : 0;
-        bool begin_trace = aurora_trace_begin("Melee begin frame / slot wait");
-        bool begun = aurora_begin_frame();
-        aurora_trace_end(begin_trace);
-        if (timing_debug) {
-            u64 elapsed = SDL_GetTicksNS() - started;
-            if (elapsed > 20000000ull)
-                pc_log_line("net timing: aurora_begin_frame %.1f ms at retrace %u frame %d",
-                    elapsed / 1e6, s_retrace_count, pc_net_frame());
-        }
-        if (begun)
-            break;
-        aurora_report_frame_work(0, 0);
-        update_started = timing_debug ? SDL_GetTicksNS() : 0;
-        event = aurora_update();
-        if (timing_debug) {
-            u64 elapsed = SDL_GetTicksNS() - update_started;
-            if (elapsed > 50000000ull)
-                pc_log_line("net timing: aurora_update %.1f ms at retrace %u frame %d",
-                    elapsed / 1e6, s_retrace_count, pc_net_frame());
-        }
-        while (event != NULL && event->type != AURORA_NONE) {
-            if (event->type == AURORA_EXIT) {
-                pc_net_match_stop();
-                pc_net_disconnect();
-                pc_lan_stop();
-                exit(0);
-            }
-            ++event;
-        }
-#ifdef __EMSCRIPTEN__
-        emscripten_sleep(16);
-#else
-        SDL_Delay(16);
-#endif
-    }
-    s_in_frame = true;
+    begin_frame_loop(timing_debug);
 #ifdef __ANDROID__
     s_work_start = SDL_GetTicksNS();
     s_work_trace = aurora_trace_begin("Melee game work");
@@ -373,7 +412,7 @@ void pc_frame_boundary(void) {
     }
     /* Time sync spreads its correction here: a per-frame lengthening of the
      * next wait, plus a whole frame when a gap is too big to nudge away. */
-    next_sim_ns += pc_net_pace_adjust_ns();
+    s_next_sim_ns += pc_net_pace_adjust_ns();
     if (s_pre_cb) {
         u64 started = timing_debug ? SDL_GetTicksNS() : 0;
         s_pre_cb(s_retrace_count);

@@ -24,6 +24,9 @@
 #include <sysdolphin/baselib/state.h>
 #ifdef TARGET_PC
 #include "pc/net.h"
+#include "pc/widescreen.h"
+#include <melee/cm/types.h>
+#include <melee/lb/lbvector.h>
 #endif
 
 static U8Vec4 ftDrawCommon_804D3A88 = { 0xFF, 0xFF, 0xFF, 0x80 };
@@ -394,11 +397,80 @@ static inline void ftDrawCommon_80080E18_inline2(HSD_GObj* gobj, Fighter* old)
     HSD_JObjSetTranslate(jobj, pos);
 }
 
+#ifdef TARGET_PC
+/* PORT: Camera_80030BBC's test of one point, against the widened frame
+ * instead of the 4:3 scissor. It writes nothing but locals. */
+static bool ftDrawCommon_InFrame(HSD_CObj* cobj, Vec3* pos, f32 lo, f32 hi)
+{
+    Vec3 point;
+    Scissor scissor;
+    s32 px;
+    s32 py;
+
+    if (lbVector_WorldToScreen(cobj, pos, &point, 1) == NULL) {
+        return false;
+    }
+    if ((point.x > 2.1474836e9f) || (point.x < -2.1474836e9f) ||
+        (point.y > 2.1474836e9f) || (point.y < -2.1474836e9f))
+    {
+        return false;
+    }
+    px = point.x;
+    py = point.y;
+    HSD_CObjGetScissor(cobj, &scissor);
+    return px >= lo && px < hi && py >= scissor.top && py < scissor.bottom;
+}
+
+/* PORT: the two points ftLib_UpdateScreenVisibility tests (the camera-box
+ * bone, then the nearest point of its ext.z + 15 sphere, as Camera_80030CFC
+ * finds it), tested against the widened frame. Only for drawing: the 4:3
+ * answer, which the magnifier and the simulation read, is left as it was. */
+static bool ftDrawCommon_InWideFrame(Fighter* fp)
+{
+    HSD_CObj* cobj = HSD_CObjGetCurrent();
+    CmSubject* box = fp->x890_cameraBox;
+    Vec3 eye;
+    Vec3 interest;
+    Vec3 nearest;
+    Vec3 edge;
+    f32 lo;
+    f32 hi;
+    f32 range;
+
+    pc_widescreen_frame_x(cobj, &lo, &hi);
+    if (ftDrawCommon_InFrame(cobj, &box->bone_pos, lo, hi)) {
+        return true;
+    }
+    HSD_CObjGetEyePosition(cobj, &eye);
+    HSD_CObjGetInterest(cobj, &interest);
+    range = box->ext.v.z + 15;
+    if (lbVector_8000E838(&interest, &eye, &box->bone_pos, &nearest) < range) {
+        return true;
+    }
+    lbVector_Diff(&nearest, &box->bone_pos, &edge);
+    lbVector_Normalize(&edge);
+    edge.x *= range;
+    edge.y *= range;
+    edge.z *= range;
+    lbVector_Add(&edge, &box->bone_pos);
+    return ftDrawCommon_InFrame(cobj, &edge, lo, hi);
+}
+#endif
+
 void ftDrawCommon_80080E18(HSD_GObj* gobj, intptr_t arg1)
 {
     Fighter* fp = gobj->user_data;
+    bool visible = !fp->is_sleeping && ftLib_UpdateScreenVisibility(gobj);
 
-    if (!fp->is_sleeping && ftLib_UpdateScreenVisibility(gobj)) {
+#ifdef TARGET_PC
+    /* PORT: the 4:3 test above still runs first and writes x221F_b0 and
+     * x2188 as before. It only answers false in the game camera's pass, and
+     * then a fighter still inside the wider picture is drawn anyway. */
+    if (!visible && !fp->is_sleeping) {
+        visible = ftDrawCommon_InWideFrame(fp);
+    }
+#endif
+    if (visible) {
         switch (Camera_80031060()) {
         case 1:
             if (fp->x2220_b7) {

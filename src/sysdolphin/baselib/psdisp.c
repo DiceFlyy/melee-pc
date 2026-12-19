@@ -17,6 +17,9 @@
 #include <dolphin/gx.h>
 
 #include <dolphin/os.h>
+#ifdef TARGET_PC
+#include "pc/widescreen.h"
+#endif
 // MSL/math.h defines a non-IEEE FLT_EPSILON
 #undef FLT_EPSILON
 #define FLT_EPSILON 1.19209290e-07F
@@ -1947,6 +1950,18 @@ void psDispParticles(u32 target_link, u32 sw)
                             f32 y1;
 
                             GXGetProjectionv(prj);
+#ifdef TARGET_PC
+                            /* PORT: undo the widescreen division
+                             * (setupNormalCamera) so streak and billboard
+                             * angles are worked out in the same 4:3 terms
+                             * as on the console. */
+                            {
+                                f32 k = pc_widescreen_cobj_scale(
+                                    HSD_CObjGetCurrent());
+                                prj[1] *= k;
+                                prj[2] *= k;
+                            }
+#endif
                             if (0.0f == prj[0]) {
                                 x_scale = prj[1];
                                 x_offset = prj[2];

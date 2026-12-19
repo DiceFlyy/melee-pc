@@ -191,7 +191,7 @@ def settings_live(win, proc, config):
     key(win, "Down")
     key(win, "Return")  # Vsync off
     assert "vsync 0" in config.read_text(), "VSync toggle was not saved"
-    key(win, "Down", 2)  # Internal resolution -> Aspect ratio
+    key(win, "Down", 3)  # Frame interpolation, Internal resolution -> Aspect ratio
     key(win, "Left")     # steps back: Original -> Auto (window aspect)
     assert "widescreen 2" in config.read_text(), "Left did not step the aspect ratio back"
     key(win, "Right")    # and forward again
@@ -331,7 +331,7 @@ try:
             assert "fullscreen 1\n" in config.read_text(), "F1 did not save the requested fullscreen mode"
             key(win, "Return")
             assert "fullscreen 0\n" in config.read_text(), "F1 did not save the requested windowed mode"
-            key(win, "Down", 2)  # sync -> resolution
+            key(win, "Down", 3)  # sync -> interpolation -> resolution
             key(win, "Return")
             assert "render_scale 1\n" in config.read_text(), "F1 did not wrap its five pages to Graphics"
             key(win, "F1")
@@ -350,7 +350,7 @@ try:
             key(win, "F1")
             time.sleep(1)
             key(win, "Right")  # enter Graphics: Display mode
-            key(win, "Down", 2)  # sync -> resolution
+            key(win, "Down", 3)  # sync -> interpolation -> resolution
             key(win, "Return")
             assert "render_scale 1\n" in config.read_text(), "F1 resolution change was not saved"
             key(win, "Down")  # Aspect ratio
@@ -385,7 +385,7 @@ try:
             key(win, "F1")
             time.sleep(1)
             key(win, "Right")
-            key(win, "Down", 2)  # display -> sync -> resolution
+            key(win, "Down", 3)  # display -> sync -> interpolation -> resolution
             key(win, "Return")
             assert "render_scale 3\n" in config.read_text(), "F1 menu failed after loading saved renderer settings: " + config.read_text()
             screenshot(win, "f1-msaa-restart")

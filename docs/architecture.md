@@ -36,7 +36,8 @@ The boundary rule and the per-layer coding conventions are in
   (software AX mixer), `music_stream.cpp` (custom soundtrack), `thp.c`,
   `discfont.c` (font atlases read from the disc), `region.c` (PAL support),
   `file_cache.cpp` (in-memory archive cache and loose-file overlay),
-  `textures.cpp` (Dolphin-format texture packs), `widescreen.c`,
+  `textures.cpp` (Dolphin-format texture packs), `widescreen.c` and
+  `vtxstretch.c` (stretches character select's frame to a wide picture),
   `launcher.cpp` / `launcher_data.cpp` (RmlUi launcher, F1 overlay,
   `launcher.cfg`), `updater.cpp`, `version.cpp`.
 - `extern/aurora` - vendored aurora with local changes; editable in-tree.

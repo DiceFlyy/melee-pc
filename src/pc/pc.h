@@ -25,6 +25,24 @@ uint64_t pc_sim_period_ns(void);
  * and a 0.1 ms sleep for the game's disc wait loops, src/pc/os.c. */
 void pc_os_wait_alarm(void);
 void pc_os_yield(void);
+/* While held, re-enabling interrupts delivers no OSAlarm: a frame drawn only
+ * for display (src/pc/interp.c) must not enqueue pad samples into state it
+ * is about to put back. */
+void pc_os_hold_alarms(bool held);
+
+/* Interpolated presents between frame boundaries (src/pc/vi.c): ending then
+ * reopening the aurora frame outside the boundary itself. */
+void pc_vi_extra_end_frame(void);
+void pc_vi_extra_begin_frame(void);
+/* Interpolated frames were shown this tick: present the tick's own frame no
+ * earlier than until_ns (SDL_GetTicksNS time), not as soon as it is drawn. */
+void pc_vi_hold_present(uint64_t until_ns);
+
+/* The rollback snapshot regions copied aside and put back, apart from the
+ * rollback ring and its statistics (src/pc/net_snapshot.c). take is false
+ * while a disc or ARAM transfer could still write into them. */
+bool pc_state_scratch_take(void);
+bool pc_state_scratch_restore(void);
 
 /* Append a line to the diagnostic log (src/pc/main.c), so frame stalls
  * interleave with aurora's own records and can be attributed to whatever
@@ -72,6 +90,27 @@ extern bool pc_exit_requested;
 struct HSD_PObjDesc;
 void pc_vtx_array_scan(const struct HSD_PObjDesc* desc);
 uint32_t pc_vtx_array_size(const void* data);
+
+/* A loaded PObj's GX_VA_POS descriptor, or NULL. pc_vtx_for_each_position
+ * calls visit with the position index of every vertex its display list
+ * draws, so an index drawn twice is visited twice; it visits nothing and
+ * returns false unless the positions are an indexed array. */
+struct HSD_PObj;
+struct HSD_VtxDescList;
+const struct HSD_VtxDescList* pc_vtx_position_desc(const struct HSD_PObj* pobj);
+bool pc_vtx_for_each_position(
+    const struct HSD_PObj* pobj, void (*visit)(void* ctx, uint32_t idx), void* ctx);
+
+/* Moves sideways, in the loaded vertex data, every vertex of root's rigid
+ * models that the perspective camera cobj sees past edge on either side and
+ * that is drawn nowhere inside it. edge and reach are in half-widths of the
+ * camera's own picture; each side moves by one amount, the least that puts
+ * its nearest moved vertex at reach, so the pieces keep their shape. Returns
+ * how many vertices moved. */
+struct HSD_JObj;
+struct HSD_CObj;
+uint32_t pc_vtx_push_past_edge(
+    struct HSD_JObj* root, struct HSD_CObj* cobj, float edge, float reach);
 
 /* Decode one THP-JPEG frame into GX I8-tiled Y/U/V planes (src/pc/thp.c). */
 void pc_thp_decode_frame(const void* jpeg, void* tile_y, void* tile_u, void* tile_v);

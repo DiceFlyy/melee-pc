@@ -56,9 +56,12 @@ only; none of them fixes anything. User-facing knobs (`MELEE_BACKEND`,
 | `MELEE_DEBUG=1` | Debug-level aurora logging. |
 | `MELEE_LOG_FILE=<path>` | Log file sink (default `melee-pc.log` on Windows; empty disables). |
 | `MELEE_FPS=1` | Print frame rate once a second. |
+| `MELEE_INTERP_HZ=<hz>` | Refresh rate frame interpolation paces for, instead of the display's (at most 1000). |
+| `MELEE_INTERP_DEBUG=1` | Frame interpolation statistics every 600 ticks, and each draw that more than one tick ran before (also with interpolation off, so runs can be compared). |
 | `MELEE_HEAP_CHECK=1` | Canaries on every heap allocation, checked each frame; aborts at the first stomp. |
 | `MELEE_SEED=<n>` | Deterministic RNG for the attract demo. |
 | `MELEE_LAUNCHER_PLATFORM=desktop\|mobile` | Lay the launcher out as that platform does (what it hides), to check the phone layout from a desktop. |
+| `MELEE_TEST_WIDTH=<w>`, `MELEE_TEST_HEIGHT=<h>` | Window size to open at when `launcher.cfg` has `fullscreen 0` (height defaults to 720). Aspect ratio Auto follows the window, so `3424` by `963` shows exact 32:9 fights on a 21:9 display; menus, character select and the stage select stay capped at 12:5, other scenes at 73:60. |
 | `MELEE_AUDIO_DUMP=<file>` | Also write the mix as raw f32 stereo 32 kHz. |
 | `MELEE_SFX_STATS=1` | Sound-effect request/accept/reject counts. |
 | `MELEE_AUDIO_STATS=1` | Per-0.5s voice census. |
@@ -77,7 +80,7 @@ only; none of them fixes anything. User-facing knobs (`MELEE_BACKEND`,
 | `MELEE_ZTEX_BIAS=<n>` | Z-texture bias for the sobj tile pass (0 = retail; separates an empty Z capture from a missing draw). |
 | `MELEE_CAM_BONE=1` | Report camera-bone inputs where the value is produced, so the first bad frame is logged. |
 | `MELEE_INSTANT_WIN=1` | End a VS match after 60 frames (test fixture). |
-| `MELEE_CLASSIC_STAGE_OVERRIDE=<1-11>`, `MELEE_CLASSIC_TEAM=kirby\|jiggly` | Force a Classic stage / team fight (test fixture). |
+| `MELEE_CLASSIC_STAGE_OVERRIDE=<1-11>`, `MELEE_CLASSIC_TEAM=kirby\|jiggly` | Start Classic at that stage and, with it, pick stage 8's team (test fixture). Applies at Classic's character select and with `MELEE_BOOT_SCENE=classic`. The team needs a valid stage override: a value containing `kirby` gives Team Kirby, one containing `jiggly` or `purin` Team Jigglypuff, any other value (even empty) Team DK. |
 | `AURORA_LOG_UNTEX=1` | Report draws that bind no texture. |
 | `AURORA_SKIP_UNTEX=1` | Drop every untextured draw. |
 | `AURORA_SKIP_UNTEX_VTX=n`, `AURORA_ONLY_UNTEX_VTX=n` | Drop, or keep only, untextured draws with exactly n vertices. |

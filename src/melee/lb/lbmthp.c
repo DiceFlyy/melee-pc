@@ -693,6 +693,13 @@ void lbMthp_8001F800(void)
     }
 }
 
+#ifdef TARGET_PC
+bool lbMthp_IsActive(void)
+{
+    return MoviePlayer.power != 0;
+}
+#endif
+
 void lbMthp_8001F87C(void)
 {
     MoviePlayer.power = 0;

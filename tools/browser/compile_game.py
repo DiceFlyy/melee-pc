@@ -43,6 +43,7 @@ COMPILE_FLAGS = [
 def game_sources():
     sources = sorted([*(ROOT / 'src/melee').rglob('*.c'), *(ROOT / 'src/sysdolphin').rglob('*.c')])
     sources.append(ROOT / 'src/pc/vtxarray.c')
+    sources.append(ROOT / 'src/pc/vtxstretch.c')
     # Same exclusion as cmake/GameSources.cmake: PowerPC debugger integration.
     return [s for s in sources if s.name != 'debugconsole_main.c']
 

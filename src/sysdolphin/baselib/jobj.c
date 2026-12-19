@@ -1,5 +1,9 @@
 #include "jobj.h"
 
+#ifdef TARGET_PC
+#include "pc/interp.h"
+#endif
+
 #include <math.h>
 #include <string.h>
 
@@ -1518,6 +1522,9 @@ void JObjReleaseChild(HSD_JObj* jobj)
 void JObjRelease(HSD_Class* o)
 {
     HSD_JObj* jobj = (HSD_JObj*) o;
+#ifdef TARGET_PC
+    pc_interp_jobj_release(jobj);
+#endif
     HSD_JOBJ_METHOD(jobj)->release_child(jobj);
 
     if (HSD_IDGetDataFromTable(NULL, jobj->id, NULL) == jobj) {

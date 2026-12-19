@@ -60,9 +60,15 @@ BOOL OSDisableInterrupts(void) {
  * delivered on the game thread whenever it re-enables interrupts (and once
  * per frame from pc_frame_boundary), which is where the original code
  * expected them to be able to run. */
+static bool s_alarms_held;
+
+void pc_os_hold_alarms(bool held) {
+    s_alarms_held = held;
+}
+
 static void deliver_pending(void) {
     static __thread int in_delivery;
-    if (s_is_game_thread && !in_delivery) {
+    if (s_is_game_thread && !in_delivery && !s_alarms_held) {
         in_delivery = 1;
         pc_os_run_alarms();
         in_delivery = 0;

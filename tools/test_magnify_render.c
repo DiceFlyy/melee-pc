@@ -54,6 +54,7 @@ bool HSD_CObjSetCurrent(HSD_CObj* obj) {
     return true;
 }
 void HSD_CObjEndCurrent(void) {}
+void pc_interp_cobj_subject(HSD_CObj* cobj, int subject) {}
 void HSD_CObjSetInterest(HSD_CObj* obj, Vec3* pos) {}
 void HSD_CObjSetEyePosition(HSD_CObj* obj, Vec3* pos) {}
 void HSD_GObj_80390ED0(HSD_GObj* obj, u32 mask) {}

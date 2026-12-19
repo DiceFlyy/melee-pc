@@ -141,13 +141,22 @@ static u32 attr_index_count(const HSD_VtxDescList* d) {
     return (d->attr == GX_VA_NRM || d->attr == GX_VA_NBT) && d->comp_cnt == GX_NRM_NBT3 ? 3 : 1;
 }
 
-static void scan_display_list(const HSD_VtxDescList* verts, const u8* dl, u32 length) {
-    u32 max_idx[GX_VA_MAX_ATTR];
-    u32 n_attr = 0, vtx_size = 0, l = 0, i;
+static u32 attr_count(const HSD_VtxDescList* verts) {
+    u32 n_attr = 0;
+    const HSD_VtxDescList* d;
+    for (d = verts; d->attr != GX_VA_NULL && n_attr < GX_VA_MAX_ATTR; d++, n_attr++) {
+    }
+    return n_attr;
+}
+
+/* Calls visit with every array index the display list reads, together with
+ * the slot in verts of the attribute the index belongs to. */
+static void walk_display_list(const HSD_VtxDescList* verts, const u8* dl, u32 length,
+    void (*visit)(void* ctx, u32 slot, u32 idx), void* ctx) {
+    u32 n_attr = attr_count(verts), vtx_size = 0, l = 0, i;
     const HSD_VtxDescList* d;
 
-    for (d = verts; d->attr != GX_VA_NULL && n_attr < GX_VA_MAX_ATTR; d++, n_attr++) {
-        max_idx[n_attr] = 0;
+    for (d = verts, i = 0; i < n_attr; d++, i++) {
         switch (d->attr_type) {
         case GX_NONE:
             break; /* attribute disabled: contributes no vertex bytes */
@@ -187,8 +196,9 @@ static void scan_display_list(const HSD_VtxDescList* verts, const u8* dl, u32 le
                     continue;
                 }
                 /* NBT3 stores separate normal/binormal/tangent indices.
-                 * Consume all three before the next attribute and retain
-                 * the largest so the GPU upload contains every vector. */
+                 * Consume all three before the next attribute; the size
+                 * pass keeps the largest so the GPU upload contains every
+                 * vector. */
                 for (u32 j = 0; j < attr_index_count(d); j++) {
                     u32 idx;
                     if (d->attr_type == GX_INDEX8) {
@@ -197,19 +207,75 @@ static void scan_display_list(const HSD_VtxDescList* verts, const u8* dl, u32 le
                         idx = (u32)dl[l] << 8 | dl[l + 1];
                         l += 2;
                     }
-                    if (idx > max_idx[i]) {
-                        max_idx[i] = idx;
-                    }
+                    visit(ctx, i, idx);
                 }
             }
         }
     }
+}
 
+static void note_max_index(void* ctx, u32 slot, u32 idx) {
+    u32* max_idx = ctx;
+    if (idx > max_idx[slot]) {
+        max_idx[slot] = idx;
+    }
+}
+
+static void scan_display_list(const HSD_VtxDescList* verts, const u8* dl, u32 length) {
+    u32 max_idx[GX_VA_MAX_ATTR] = {0};
+    u32 n_attr = attr_count(verts), i;
+    const HSD_VtxDescList* d;
+
+    walk_display_list(verts, dl, length, note_max_index, max_idx);
     for (d = verts, i = 0; i < n_attr; d++, i++) {
         if ((d->attr_type == GX_INDEX8 || d->attr_type == GX_INDEX16) && d->vertex != 0) {
             record(DP(void, d->vertex), (max_idx[i] + 1) * d->stride);
         }
     }
+}
+
+const HSD_VtxDescList* pc_vtx_position_desc(const HSD_PObj* pobj) {
+    const HSD_VtxDescList* d;
+    u32 n_attr, i;
+    if (pobj == NULL || pobj->verts == NULL) {
+        return NULL;
+    }
+    n_attr = attr_count(pobj->verts);
+    for (d = pobj->verts, i = 0; i < n_attr; d++, i++) {
+        if (d->attr == GX_VA_POS) {
+            return d;
+        }
+    }
+    return NULL;
+}
+
+typedef struct {
+    u32 slot;
+    void (*visit)(void* ctx, uint32_t idx);
+    void* ctx;
+} PositionVisit;
+
+static void visit_position(void* ctx, u32 slot, u32 idx) {
+    PositionVisit* p = ctx;
+    if (slot == p->slot) {
+        p->visit(p->ctx, idx);
+    }
+}
+
+bool pc_vtx_for_each_position(
+    const HSD_PObj* pobj, void (*visit)(void* ctx, uint32_t idx), void* ctx) {
+    const HSD_VtxDescList* pos = pc_vtx_position_desc(pobj);
+    PositionVisit p;
+    if (pos == NULL || pobj->display == NULL ||
+        (pos->attr_type != GX_INDEX8 && pos->attr_type != GX_INDEX16))
+    {
+        return false;
+    }
+    p.slot = (u32)(pos - pobj->verts);
+    p.visit = visit;
+    p.ctx = ctx;
+    walk_display_list(pobj->verts, pobj->display, (u32)pobj->n_display << 5, visit_position, &p);
+    return true;
 }
 
 void pc_vtx_array_scan(const HSD_PObjDesc* desc) {

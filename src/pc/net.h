@@ -156,6 +156,9 @@ bool pc_net_sfx_on(void);
 /* Called whenever the game issues a disc request: a tick that did I/O can
  * never be re-simulated (completions land on worker threads). */
 void pc_net_note_io(void);
+/* Counts pc_net_note_io calls on the game thread, netplay or not: a change
+ * means the game started disc or ARAM I/O in between. */
+uint32_t pc_net_io_serial(void);
 
 /* Live netplay numbers for the HUD. False when netplay is not active. */
 bool pc_net_stats(int* ping_ms, int* delay_frames, unsigned* rollbacks);

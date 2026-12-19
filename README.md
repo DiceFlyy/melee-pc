@@ -31,6 +31,9 @@ is GPL-3.0-or-later. Details under [License](#license).
   database before boot.
 - In-game settings overlay on **F1**, with the game paused underneath.
 - Internal resolution from Auto to 10x native (6400x4800).
+- Aspect ratio: original, 16:9, ultrawide 21:9 or the window's own shape, for
+  every fight and most menus.
+- Frame interpolation for displays faster than 60 Hz.
 - Post-processing shaders: area sampling, CRT scanlines, vibrant.
 - 4x MSAA and anisotropic filtering up to 16x.
 - Gamepad remapping, including C-stick directions, saved per device.
@@ -38,7 +41,7 @@ is GPL-3.0-or-later. Details under [License](#license).
 - User `.ogg` / `.wav` tracks replace stage BGM.
 - Dolphin-compatible `.gci` memory cards and Dolphin-format HD texture packs.
 - Cheats: Unlock Everything, hazardless (Frozen) Pokémon Stadium, free pause
-  camera, Wide 16:9 HUD.
+  camera, wide HUD.
 - UCF 0.8x dashback and shield drop, and a raw 1000 Hz read path for the
   official GameCube controller adapter.
 
@@ -81,8 +84,8 @@ table is right and the other one is stale.
 | macOS Apple Silicon / Intel | partial | Apple Silicon tested; both architectures must build before a release. Intel hardware remains untested. |
 | Browser (WebGPU) | partial | [Play in the browser](https://999sian.github.io/melee-pc/play/) with your own raw GALE01 rev 2 image; tested in Chrome. No online play, no gamepad remapping. Build: `tools/browser/build.py`. |
 | PAL disc (GALP01) | partial | Experimental: USA game code on PAL data, English (UK) text, NTSC 60 Hz. Trophy tables are stubbed out rather than read, and there is no reference hash, so PAL images always verify as unknown. |
-| Widescreen 16:9 / window aspect | partial | VS, Sudden Death and Training only; menus, results and cutscenes stay at the original 73:60. |
-| Wide HUD anchoring | done | Separate on/off toggle from the aspect setting, and only moves anything while widescreen is on. Anchors the timer and the 2-4 player HUD groups (damage, stocks, tags); a 1-player HUD keeps its original placement. No configurable margins. |
+| Widescreen 16:9 / ultrawide 21:9 / window aspect | partial | Every fight (VS, Sudden Death, Training and the one-player modes: Classic, Adventure, All-Star, Event Match, Stadium), with no width limit in Auto. The main menu and its sub-menus, character select, stage select, the trophy collection and the prize screen widen up to 12:5. Ultrawide 21:9 fills windows from 64:27 (2560x1080) to 12:5 (3840x1600), 3440x1440 included, and boxes any other window to the nearer of the two. Past 16:9, character select stretches the ends of its frame and top bar out to the screen edges each time it is built (on entry, and on return from Rules or Name Entry), so an aspect widened past 16:9 while it is open fits the frame from the next of those. Tilting its camera with the C-stick, from any port, brings the stretched ends back into view, as the unstretched ends do at 16:9. Results, cutscenes, movies and the screens between one-player fights stay at the original 73:60. |
+| Wide HUD anchoring | done | Separate on/off toggle from the aspect setting, and only moves anything while widescreen is on. Anchors the timer and the 2-4 player HUD groups (damage, stocks, tags); a 1-player HUD keeps its original placement. The layout is set as each scene starts, so a change made during a fight shows from the next one. No configurable margins. |
 | Custom texture packs (Dolphin format) | done | `tex1_*` `.dds` / `.png` including sidecar mips and TLUT hashes, scanned recursively, reloadable from the F1 menu. |
 | Custom soundtrack (`.ogg` / `.wav`) | done | Replaces any track the game streams, not just stage BGM. Files are decoded whole into RAM (not streamed) and loop end to end, so a track's own loop point is ignored. |
 | Unlock Everything / Frozen Stadium / Free camera | done | Gameplay page in the launcher and the F1 menu. |
@@ -94,7 +97,7 @@ table is right and the other one is stale.
 | Discord Rich Presence | planned | Deferred until API credentials are available. |
 | Extended hazardless stages | planned | Whispy, Randall, FoD platforms. Only Pokémon Stadium is implemented. |
 | 2-player keyboard remapping | planned | The keyboard is port 1 on a fixed layout. |
-| High-refresh interpolation | planned | |
+| High-refresh interpolation | partial | On by default, toggled in the launcher and the F1 menu. On a display faster than 60 Hz, frames drawn between ticks blend joints and screen cameras from the last tick toward the newest; the game still runs at 60 Hz, and the simulation state is put back after each in-between frame. The newest tick reaches the screen up to one tick later. Off in online play unless `MELEE_INTERP=1`, and not available on phones or in the browser. A replay comparison that it leaves a match exactly unchanged is still pending: the test replay also diverged with interpolation off. |
 | Training tools (hitboxes, savestates, frame advance) | planned | |
 | Replay recording (`.slp`) | done | Set `MELEE_SLP_DIR` to record offline or online VS matches; off by default. |
 | Online play (LAN / direct IP) | partial | LAN/direct-IP plus signed internet Direct, Unranked and Ranked implemented. Every datagram is authenticated (protocol 9), so both peers must run the same build, and a connect code is 8 characters after the `#`. Phone VPN to home broadband Direct Connect reached results; broader two-NAT and live ranked acceptance remain pending. See platform matrix below. |
@@ -228,6 +231,7 @@ per-device `.controller` files; keyboard bindings and the menu shortcut share
 |---|---|
 | `MELEE_BACKEND=<name>` | Pin the graphics backend (`vulkan`, `d3d12`, `d3d11`, `metal`, ...) instead of the platform's preferred order; an unknown name lists the valid ones. |
 | `MELEE_VSYNC=0\|1` | Override the saved VSync preference. |
+| `MELEE_INTERP=0\|1` | Override the saved frame-interpolation preference; `1` also turns it on in online play. |
 | `MELEE_LOG_FILE=<path>` | Write the log to a file (default `melee-pc.log` beside `melee.exe` on Windows; empty disables). |
 | `MELEE_WINDOW_TITLE=<t>` | Window title. |
 | `MELEE_FILES_DIR=<dir>` | Loose-file overlay: files here (or in `./files/`) replace the disc's. |

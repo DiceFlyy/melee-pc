@@ -17,9 +17,24 @@ extern "C" {
 
 struct HSD_CObj;
 struct HSD_ImageDesc;
+struct HSD_JObj;
 
+/* 0 original 73:60, 1 16:9, 2 the window's aspect, 3 ultrawide 21:9. */
 void pc_widescreen_set_mode(int mode);
-void pc_widescreen_set_scene(bool supported);
+/* scene_kind is a GameSceneKind, or -1 when there is no scene. */
+void pc_widescreen_set_scene(int scene_kind);
+
+/* For a scene whose frame art was drawn to end just past the 16:9 edge: when
+ * the scene will present wider than 16:9, every vertex of root's rigid models
+ * that lies past that edge as cobj sees it, and is used nowhere inside it,
+ * moves straight out until all of them clear the widest picture the scene can
+ * present. Nothing the 16:9 picture shows moves, and each end piece keeps its
+ * shape. Edits the loaded vertex data in place. Call it after the model's
+ * first pose is applied, each time the model is built from that data: a later
+ * call finds the moved vertices already clear and moves nothing. cobj counts
+ * as it stands at the call, so a camera turned afterwards (character select's
+ * tilts with the C-stick) can bring the ends back into view. */
+void pc_widescreen_extend_frame(struct HSD_JObj* root, struct HSD_CObj* cobj, int scene_kind);
 void pc_widescreen_update(void);
 float pc_widescreen_scale(void);
 
@@ -31,8 +46,17 @@ float pc_widescreen_scale(void);
 float pc_widescreen_cobj_scale(struct HSD_CObj* cobj);
 
 /* Horizontal offset for anchoring HUD elements when Wide HUD mode is active.
- * Returns 0 in Classic (4:3) mode or when widescreen is not active. */
+ * Returns 0 in Classic (4:3) mode or when widescreen is not active. It is
+ * fixed when the scene starts, from the aspect that scene will present, so an
+ * aspect or window change during a scene moves the HUD from the next one. */
 float pc_widescreen_hud_offset(void);
+
+/* The horizontal span of the frame this camera draws into, in the camera's own
+ * 4:3 screen units (what lbVector_WorldToScreen returns): its scissor, widened
+ * about the viewport centre by the scale setupNormalCamera divides it by. At
+ * 3440x1440 a 0..640 scissor gives about -308..948. Read only; for draw code
+ * that has to know whether something is inside the widened picture. */
+void pc_widescreen_frame_x(struct HSD_CObj* cobj, float* lo, float* hi);
 
 /* Helper functions for anchoring HUD elements in widescreen (16:9).
  * Return original_x untouched when Wide HUD is not active or scale <= 1.0. */

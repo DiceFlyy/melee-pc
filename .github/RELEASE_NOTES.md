@@ -51,9 +51,10 @@ the numbers below link there.
   Every datagram is authenticated (protocol 9), and the LAN lobby
   only pairs identical builds, so both players should use the same release. A
   connect code is 8 characters after the `#`.
-- Widescreen applies to fights (VS, Sudden Death, Training); menus, results and
-  cutscenes stay at the original aspect. The wide HUD is a separate toggle and
-  only moves the timer and the 2-4 player HUD groups.
+- Widescreen applies to every fight, including the one-player modes, and to
+  most menus; results, cutscenes and the screens between one-player fights
+  stay at the original aspect. The wide HUD is a separate toggle, only moves
+  the timer and the 2-4 player HUD groups, and is set as each scene starts.
 - A move, stage or effect whose shader is still compiling is missing from the
   picture for a few frames (previously a freeze, #46). The bundled seed is
   queued for compilation on worker threads when the game starts, and the

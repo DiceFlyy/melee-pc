@@ -30,6 +30,9 @@
 #include <melee/lb/lbshadow.h>
 #include <melee/lb/lbspdisplay.h>
 #include <melee/lb/lbvector.h>
+#ifdef TARGET_PC
+#include "pc/interp.h"
+#endif
 #include <melee/mp/mplib.h>
 #include <melee/pl/player.h>
 #include <sysdolphin/baselib/cobj.h>
@@ -1060,6 +1063,9 @@ void Camera_8002A4AC(HSD_GObj* gobj)
     case CAMERA_FIXED:
         Camera_8002AF68(cobj, transform);
         Camera_8002AF68(cm_804D6464, &game_camera.transform_copy);
+#ifdef TARGET_PC
+        pc_interp_cobj_blend(cm_804D6464);
+#endif
         HSD_CObjSetNear(cobj, game_camera.nearz);
         HSD_CObjSetFar(cobj, game_camera.farz);
         break;
@@ -3505,6 +3511,9 @@ void Camera_8002F3AC(void)
     game_camera.transform_copy.interest =
         game_camera.transform_copy.target_interest;
     game_camera.transform_copy.fov = game_camera.transform_copy.target_fov;
+#ifdef TARGET_PC
+    pc_interp_camera_cut();
+#endif
 }
 
 void Camera_SetModeToStandard(void)

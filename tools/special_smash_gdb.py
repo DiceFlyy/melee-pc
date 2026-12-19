@@ -52,7 +52,7 @@ class Css(gdb.Breakpoint):
     def stop(self):
         self.count += 1
         if self.count == 40:
-            shot("css")  # menus are not widescreen-eligible; proves the fallback
+            shot("css")  # character select widens up to 12:5, its frame stretched to the edges
         if self.count < 60:
             return False
         # Set the same selection result that a human token drop produces.

@@ -13,15 +13,18 @@
  *   - devcom.c: the disc/ARAM request queues, busy flags and relay buffers
  *     driven from the DVD/ARQ worker threads (the music stream keeps them
  *     busy all match; rewinding them under a completion crashed
- *     HSD_DevComDVDMemCallback).
+ *     HSD_DevComDVDMemCallback);
+ *   - widescreen.c: the aspect the player picked (set from the F1 menu
+ *     between ticks) and the per-scene limits derived from it. Display
+ *     state only; a rollback must not hand back an older aspect.
  * Those stay in the ordinary sections with aurora/SDL/Dawn. */
 SECTIONS
 {
     .melee_data :
     {
         __melee_data_start = .;
-        *libmelee_game.a:*(EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o) .data
-                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o) .data.*)
+        *libmelee_game.a:*(EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o *widescreen.c.o) .data
+                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o *widescreen.c.o) .data.*)
         __melee_data_end = .;
     }
 }
@@ -32,9 +35,9 @@ SECTIONS
     .melee_bss (NOLOAD) :
     {
         __melee_bss_start = .;
-        *libmelee_game.a:*(EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o) .bss
-                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o) .bss.*
-                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o) COMMON)
+        *libmelee_game.a:*(EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o *widescreen.c.o) .bss
+                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o *widescreen.c.o) .bss.*
+                          EXCLUDE_FILE(*axdriver.c.o *synth.c.o *lbaudio_ax.c.o *perf.c.o *video.c.o *vtxarray.c.o *lbmthp.c.o *card.c.o *lb_0195.c.o *devcom.c.o *widescreen.c.o) COMMON)
         __melee_bss_end = .;
     }
 }

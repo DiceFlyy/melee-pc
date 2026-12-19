@@ -6,6 +6,14 @@
 #include <stdio.h>
 #include "../src/pc/vtxarray.c"
 
+/* The arrays here sit at low addresses (-no-pie), which disc slots hold as
+ * they are; the table for other pointers is never reached. */
+uintptr_t OSBaseAddress;
+void* pc_resolve_ext_ptr(uint32_t id) {
+    (void)id;
+    abort();
+}
+
 static u8 normals[36 * 301], texcoords[8 * 10];
 
 static void indexed_nbt3(GXAttr attr, GXAttrType type) {

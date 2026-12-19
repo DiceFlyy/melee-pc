@@ -12,6 +12,7 @@
 #include <dolphin/dvd.h>
 #include <dolphin/os.h>
 #ifdef TARGET_PC
+#include "pc/interp.h"
 #include "pc/net.h"
 #include "pc/net_sfx.h"
 #endif
@@ -637,6 +638,7 @@ static int HSD_AudioSFXStartParam_play(int sound_id, u8 volume, u8 pan, int trac
 int HSD_AudioSFXStartParam(int sound_id, u8 volume, u8 pan, int track, int channel)
 {
     int32_t j;
+    pc_interp_note_sound(sound_id);
     if (pc_net_sfx_on()) {
         return (int) net_sfx_start(sound_id, volume, pan, track, channel);
     }

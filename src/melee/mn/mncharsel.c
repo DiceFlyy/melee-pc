@@ -297,6 +297,7 @@ static struct CSSDoorsData2 data2 = {
 
 #ifdef TARGET_PC
 #include "pc/region.h"
+#include "pc/widescreen.h"
 /* The character-select header and token counters are composed by index out
  * of SdSlChr, and the USA build's layout does not exist on PAL: there the
  * digits are string 73 (one byte per glyph, see sislib.static.h), 72 is the
@@ -4464,6 +4465,12 @@ s32 mnCharSel_802640A0(void)
     HSD_JObjAnimAll(mnCharSel_804D6CC0);
     HSD_ForeachAnim(mnCharSel_804D6CC0, JOBJ_TYPE, ALL_TYPE_MASK,
                     HSD_AObjStopAnim, AOBJ_ARG_AOV, NULL);
+#ifdef TARGET_PC
+    /* The frame and the top bar end just past the 16:9 edge; wider than
+     * that, their ends are moved out to the edge of the picture. */
+    pc_widescreen_extend_frame(mnCharSel_804D6CC0,
+                               GET_COBJ(mnCharSel_804D6CB8), GS_CSS);
+#endif
 
     if (gm_IsCKindUnlocked(CKind_Luigi) == 0) {
         row_a = 2;

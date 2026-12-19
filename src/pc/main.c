@@ -582,6 +582,15 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
      * hidapi hint so SDL's rescaling driver leaves it for our raw path. */
     pc_gcadapter_init();
     pc_launcher_configure(&config);
+    /* MELEE_TEST_WIDTH/HEIGHT: the size a windowed start opens at (height
+     * defaults to 720), the values tools/special_smash_gdb.py writes here
+     * under GDB. Aspect ratio Auto follows the window, so 3424x963 shows an
+     * exact 32:9 picture on a 21:9 display. */
+    if (getenv("MELEE_TEST_WIDTH") != NULL && atoi(getenv("MELEE_TEST_WIDTH")) > 0) {
+        const char* height = getenv("MELEE_TEST_HEIGHT");
+        config.windowWidth = (uint32_t)atoi(getenv("MELEE_TEST_WIDTH"));
+        config.windowHeight = height != NULL && atoi(height) > 0 ? (uint32_t)atoi(height) : 720;
+    }
 
     const AuroraInfo info = aurora_initialize(argc, argv, &config);
 

@@ -16,6 +16,7 @@
 #include <SDL3/SDL_stdinc.h>
 
 #include "pc/file_cache.h"
+#include "pc/interp.h"
 #include "pc/pc.h"
 #include "pc/paths.h"
 #include "pc/slp.h"
@@ -44,6 +45,11 @@ bool pc_is_frozen_stadium_enabled(void) {
     return false;
 }
 bool pc_is_free_camera_enabled(void) {
+    return false;
+}
+/* The browser build has no snapshot sections, so a frame drawn between
+ * ticks could never put the state back. */
+bool pc_is_interp_enabled(void) {
     return false;
 }
 bool pc_is_ucf_enabled(void) {

@@ -30,6 +30,9 @@
 #include <sysdolphin/baselib/mobj.h>
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/sislib.h>
+#ifdef TARGET_PC
+#include "pc/widescreen.h"
+#endif
 #include <sysdolphin/baselib/sobjlib.h>
 #include <sysdolphin/baselib/state.h>
 #include <sysdolphin/baselib/tobj.h>
@@ -550,8 +553,12 @@ void fn_801852FC(HSD_GObj* gobj)
             /* Deliberately the plain copy, not pc_widescreen_copy_efb:
              * routing these two through the widened-copy helper put black
              * slivers through the VS glyph even at scale 1, where the helper
-             * is supposed to be a no-op. The widescreen framing of this
-             * splash is the lesser defect of the two. */
+             * is supposed to be a no-op. The capture camera fills the frame
+             * instead (fn_80185A0C_Tail), so the 130..510 rect holds the same
+             * part of the picture at any aspect, including this first frame,
+             * which still runs at the aspect of the fight before. What caused
+             * the slivers is not known; captures taken while the frame was
+             * wide are the main suspect. */
             HSD_ImageDescCopyFromEFB(&lbl_804735E8.x40[i], 0x82, 0, 0, 0);
             HSD_ImageDescCopyFromEFB(&lbl_804735E8.x88[i], 0x82, 0, 1, 1);
         }
@@ -778,6 +785,11 @@ static inline void fn_80185A0C_Tail(const u8* count_ptr, s32* i)
 
     gobj3 = GObj_Create(0x13, 0x14, 0);
     cobj = HSD_CObjLoadDesc(DP(HSD_CObjDesc, GM_SCENE_CAMERA(lbl_804D6600)[0].desc));
+#ifdef TARGET_PC
+    /* PORT: capture only. fn_801852FC copies a 4:3 rect of what this camera
+     * draws and the splash shows it at 4:3, so the camera must not widen. */
+    HSD_CObjSetFlags(cobj, PC_COBJ_FILL_FRAME);
+#endif
     HSD_GObjObject_80390A70(gobj3, HSD_GObj_CameraKind, cobj);
     GObj_SetupGXLinkMax(gobj3, (GObj_RenderFunc) (Event) fn_801852FC, 0);
     gobj3->gxlink_prios = 0x61;

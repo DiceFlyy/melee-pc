@@ -22,4 +22,10 @@ HSD_SObj* lbMthp8001F890(HSD_GObj*);
 void lbMthp8001F928(HSD_GObj*, intptr_t);
 void lbMthp8001FAA0(const char* filename, int, int);
 
+#ifdef TARGET_PC
+#include <stdbool.h>
+/* A movie is loaded: its draw callback decodes frames and reads the disc. */
+bool lbMthp_IsActive(void);
+#endif
+
 #endif

@@ -31,6 +31,7 @@
 #include <sysdolphin/baselib/tobj.h>
 #include <sysdolphin/baselib/wobj.h>
 #ifdef TARGET_PC
+#include "pc/interp.h"
 #include "pc/widescreen.h"
 #include "pc/net.h"
 #endif
@@ -177,6 +178,31 @@ ifMagnifyPlayer* ifMagnify_802FB73C(ifMagnifyPlayer* player, Vec2* pos,
     return player;
 }
 
+#ifdef TARGET_PC
+/* PORT: whether the fighter's own screen point (x2188, as the 4:3 test last
+ * wrote it) lies inside the widened picture. ftDrawCommon_80080E18 tests the
+ * same point first and draws such a fighter in the band, so its bubble would
+ * only show it a second time. Decides whether to draw the bubble; nothing
+ * else. */
+static bool ifMagnify_InWideFrame(const S32Vec2* screen_pos)
+{
+    HSD_GObj* camera_gobj = Camera_80030A50();
+    HSD_CObj* cobj;
+    Scissor scissor;
+    f32 lo;
+    f32 hi;
+
+    if (camera_gobj == NULL) {
+        return false;
+    }
+    cobj = GET_COBJ(camera_gobj);
+    pc_widescreen_frame_x(cobj, &lo, &hi);
+    HSD_CObjGetScissor(cobj, &scissor);
+    return screen_pos->x >= lo && screen_pos->x < hi &&
+           screen_pos->y >= scissor.top && screen_pos->y < scissor.bottom;
+}
+#endif
+
 void ifMagnify_802FB8C0(HSD_GObj* gobj, intptr_t code)
 {
     UNUSED u8 top_pad[8];
@@ -218,7 +244,15 @@ void ifMagnify_802FB8C0(HSD_GObj* gobj, intptr_t code)
             translate.z = 0.0f;
             HSD_JObjSetTranslate(player->gobj->hsd_obj, &translate);
 
+#ifdef TARGET_PC
+            /* PORT: everything above, and the edge state the simulation
+             * reads, runs as before; only the bubble itself is left out. */
+            if (!ifMagnify_InWideFrame(&screen_pos)) {
+                HSD_GObj_JObjCallback(gobj, code);
+            }
+#else
             HSD_GObj_JObjCallback(gobj, code);
+#endif
             if ((player->state.edge == 4) || (player->state.edge == 2)) {
                 ifMagnify_GetPlayerColor(&color, slot);
                 cp = &color_copy;
@@ -332,6 +366,9 @@ void ifMagnify_802FBBDC(HSD_GObj* gobj, intptr_t code)
             HSD_CObjSetInterest(cobj, &interest_pos);
             interest_pos.z = 300.0f;
             HSD_CObjSetEyePosition(cobj, &interest_pos);
+#ifdef TARGET_PC
+            pc_interp_cobj_subject(cobj, i);
+#endif
             if (HSD_CObjSetCurrent(cobj) == 0) {
                 continue;
             }
